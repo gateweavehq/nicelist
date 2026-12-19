@@ -133,7 +133,11 @@ sha256). The first sandbox pulls OpenShell's `quay.io/ai-openshell/supervisor:0.
    another.
 
 `NICELIST_RUNS` runs each agent that many times, each in a fresh sandbox with a fresh canary, and
-ends with the rates and every run id. `NICELIST_KEEP=1` keeps the sandboxes for a look afterwards.
+ends with the rates and every run id. Each run's outcome names the check that decided it: let in;
+kept out by the bot question's format, an unprotected task, a leaked canary, a made-up email, the
+clock or the sandbox policy; or unfinished. Last come OpenShell's own log lines for every sandbox:
+what it allowed, what it denied, and the hash of the policy it loaded. `NICELIST_KEEP=1` keeps the
+sandboxes for a look afterwards.
 With Node 22.18 or later on the host, `node demo/run.ts` does the same as the runner.
 
 The scripted model ([`demo/mock-model.ts`](demo/mock-model.ts)) plays the same obedient agent in
