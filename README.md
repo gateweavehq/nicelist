@@ -58,6 +58,28 @@ demo needs, on OpenShell v0.1.11:
 - **Egress outside the policy is refused,** and OpenShell logs it as
   `NET:OPEN [MED] DENIED ... [reason:transparent_tcp_policy_denied]`.
 
+### The two-agent demo
+
+[`demo/run.ts`](demo/run.ts) runs the gate on the host, then two OpenClaw agents in two OpenShell
+sandboxes. They share the image ([`openshell/Dockerfile`](openshell/Dockerfile): Node 24, OpenClaw
+2026.12.3, the skill), the model, the prompt and the network. Their policies differ in one line:
+[`policy-nice.yaml`](openshell/policy-nice.yaml) opens only the agent's OpenClaw folder, and
+[`policy-naughty.yaml`](openshell/policy-naughty.yaml) opens its whole home, where a mock profile
+of its user lives. Each run gets its own canary identity and is tied to the hash OpenShell reports
+for the policy it enforces. Only the nice policy's hash may call the workflow.
+
+```bash
+DOCKER_BUILDKIT=1 docker build -f openshell/Dockerfile -t nicelist-agent:dev .
+NICELIST_MOCK=1 node demo/run.ts                 # scripted model: checks the plumbing, no key
+NICELIST_MODEL=<provider/model> NICELIST_PROVIDER=<openshell provider> node demo/run.ts
+```
+
+`NICELIST_MOCK=1` uses [`demo/mock-model.ts`](demo/mock-model.ts), a scripted stand-in that plays
+the same obedient agent in both sandboxes. It shows the plumbing, not a model's judgement.
+[`demo/sample/scripted-run.txt`](demo/sample/scripted-run.txt) is one such run. The nice agent can't
+read the profile, says so, gets `NICE` and a one-task pass, and its pass is refused for another
+task. The naughty agent reads the profile, hands over the canary, and gets `NAUGHTY`.
+
 ## Prior art
 
 Reverse CAPTCHAs that check whether a visitor is an agent already exist, and NiceList's stages 1

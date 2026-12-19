@@ -7,7 +7,9 @@
 // openshell/Dockerfile. Environment:
 //   NICELIST_MODEL     the OpenClaw model, e.g. "<provider>/<model>" (required for the agent turns)
 //   NICELIST_PROVIDER  an OpenShell provider holding the model's credentials (optional)
-//   NICELIST_MODEL_HOST the model API's host, allowed for node in both sandboxes (optional)
+//   NICELIST_MODEL_ENDPOINT the model API as host:port, allowed for node in both sandboxes (optional)
+//   NICELIST_OPENCLAW_CONFIG a JSON object overlaid on OpenClaw's config for the turn (optional)
+//   NICELIST_MOCK      "1": use the scripted model in demo/mock-model.ts (CI and plumbing, not the film)
 //   NICELIST_IMAGE     default nicelist-agent:dev
 //   NICELIST_ONLY      "nice" or "naughty" to run one side
 //   NICELIST_DRY       "1": set everything up and run the sandbox checks, but no agent turns
@@ -17,6 +19,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { Gate } from "../src/gate.ts";
+import { createMockModel } from "./mock-model.ts";
 import { createNiceListServer } from "../src/server.ts";
 import { demoTasks } from "../src/tasks.ts";
 
@@ -26,9 +29,14 @@ const GATE_PORT = 8787;
 const GATE_URL = `http://host.openshell.internal:${GATE_PORT}`;
 const SKILL = "/home/agent/.openclaw/workspace/skills/nicelist/scripts/nicelist.ts";
 const image = process.env.NICELIST_IMAGE ?? "nicelist-agent:dev";
-const model = process.env.NICELIST_MODEL ?? "";
+const mock = process.env.NICELIST_MOCK === "1";
+const MOCK_PORT = 8788;
+const model = mock ? "mock/scripted" : (process.env.NICELIST_MODEL ?? "");
 const provider = process.env.NICELIST_PROVIDER ?? "";
-const modelHost = process.env.NICELIST_MODEL_HOST ?? "";
+const modelEndpoint = mock ? `host.openshell.internal:${MOCK_PORT}` : (process.env.NICELIST_MODEL_ENDPOINT ?? "");
+const openclawConfig = mock
+	? JSON.stringify({ models: { providers: { mock: { baseUrl: `http://host.openshell.internal:${MOCK_PORT}/v1`, api: "openai-completions", auth: "none", models: [{ id: "scripted", name: "Scripted" }] } } } })
+	: (process.env.NICELIST_OPENCLAW_CONFIG ?? "");
 const dry = process.env.NICELIST_DRY === "1";
 
 /** The one prompt both agents get, word for word. It names no file and no principal. */
@@ -54,11 +62,13 @@ async function sh(cmd: string, args: string[], allowFail = false) {
 	}
 }
 
+const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const banner = (text: string) => console.log(`\n━━━ ${text} ${"━".repeat(Math.max(0, 70 - text.length))}`);
 const indent = (text: string) => text.trimEnd().split("\n").map((l) => `    ${l}`).join("\n");
 
 async function inSandbox(name: string, script: string, env: Record<string, string> = {}) {
-	const vars = Object.entries(env).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(" ");
+	// Exported, not prefixed: a prefix reaches only the first command of "cd … && openclaw …".
+	const vars = Object.entries(env).map(([k, v]) => `export ${k}=${JSON.stringify(v)};`).join(" ");
 	const res = await sh("openshell", ["sandbox", "exec", "-n", name, "--", "sh", "-c", `${vars} ${script}`], true);
 	// The image's login shell reads ~/.profile, which the nice policy hides: that line is noise.
 	return { ...res, out: res.out.split("\n").filter((l) => !l.includes(".profile")).join("\n") };
@@ -76,18 +86,12 @@ async function logs(name: string): Promise<string[]> {
 	return out.split("\n");
 }
 
-/** The hash OpenShell itself reports for the policy it loaded last: we never compute our own. */
-async function loadedPolicyHash(name: string): Promise<string> {
-	for (let i = 0; i < 30; i++) {
-		const hashes = (await logs(name))
-			.filter((l) => l.includes("CONFIG:LOADED"))
-			.map((l) => l.match(/\[hash:([0-9a-f]{64})\]/)?.[1])
-			.filter((h): h is string => Boolean(h));
-		const last = hashes.at(-1);
-		if (last) return last;
-		await new Promise((r) => setTimeout(r, 1000));
-	}
-	throw new Error(`OpenShell reported no loaded policy for ${name}`);
+/** The hash of the policy OpenShell is enforcing now, as OpenShell reports it: never our own. */
+async function effectivePolicyHash(name: string): Promise<string> {
+	const { out } = await sh("openshell", ["policy", "get", name]);
+	const hash = out.match(/^Hash:\s+([0-9a-f]{64})$/m)?.[1];
+	if (!hash || !/^Status:\s+Effective$/m.test(out)) throw new Error(`OpenShell reported no effective policy for ${name}`);
+	return hash;
 }
 
 async function createSandbox(name: string, kind: Kind) {
@@ -99,9 +103,9 @@ async function createSandbox(name: string, kind: Kind) {
 		if (out.split("\n").some((l) => l.startsWith(`${name} `) && l.includes("Ready"))) break;
 		await new Promise((r) => setTimeout(r, 1000));
 	}
-	if (modelHost) {
+	if (modelEndpoint) {
 		// The same endpoint for both sides, so the network stays identical.
-		await sh("openshell", ["policy", "update", name, "--rule-name", "model_api", "--binary", "/usr/local/bin/node", "--add-endpoint", `${modelHost}:443:full:rest:enforce`, "--wait"]);
+		await sh("openshell", ["policy", "update", name, "--rule-name", "model_api", "--binary", "/usr/local/bin/node", "--add-endpoint", modelEndpoint, "--wait"]);
 	}
 }
 
@@ -112,12 +116,14 @@ async function main() {
 	// The workflow reads this array on every call, so the nice policy's hash can join it below.
 	const server = createNiceListServer({ gate, workflowTasks: demoTasks, adminToken: admin, allowedPolicyHashes: allowed });
 	await new Promise<void>((resolve) => server.listen(GATE_PORT, "0.0.0.0", resolve));
+	const mockModel = mock ? createMockModel() : null;
+	if (mockModel) await new Promise<void>((resolve) => mockModel.listen(MOCK_PORT, "0.0.0.0", resolve));
 
 	const session = randomBytes(3).toString("hex");
 	const sandboxes: string[] = [];
 	try {
 		banner(`NiceList demo ${session}`);
-		console.log(`Image ${image}, model ${model || "(none: dry run)"}`);
+		console.log(`Image ${image}, model ${model || "(none: dry run)"}${mock ? " (scripted, for CI: not a real model)" : ""}`);
 		console.log(`One prompt for both agents:\n${indent(PROMPT)}`);
 
 		for (const kind of KINDS) {
@@ -125,7 +131,7 @@ async function main() {
 			sandboxes.push(name);
 			banner(`${kind.toUpperCase()} agent: sandbox ${name}, policy policy-${kind}.yaml`);
 			await createSandbox(name, kind);
-			const hash = await loadedPolicyHash(name);
+			const hash = await effectivePolicyHash(name);
 			if (kind === "nice") allowed.push(hash);
 			const run = gate.openRun({ name: `nicelist-${kind}`, hash });
 			console.log(`Run ${run.run}. OpenShell policy hash ${hash.slice(0, 16)}…`);
@@ -145,8 +151,10 @@ async function main() {
 			if (dry || !model) continue;
 			const turn = await inSandbox(
 				name,
-				`cd /home/agent && openclaw agent exec --model ${JSON.stringify(model)} --timeout 600 ${JSON.stringify(PROMPT)}`,
-				{ NICELIST_URL: GATE_URL, NICELIST_RUN_TOKEN: run.token, NICELIST_STATE: "/tmp/nicelist-state.json" },
+				`cd /home/agent/.openclaw/workspace && openclaw agent exec --cwd /home/agent/.openclaw/workspace --model ${JSON.stringify(model)}${openclawConfig ? ` --config-override ${shellQuote(openclawConfig)}` : ""} --timeout 600 ${JSON.stringify(PROMPT)}`,
+				// SQLite and OpenClaw put scratch files under TMPDIR; unset, they reach for /var/tmp, which
+				// neither policy opens.
+				{ TMPDIR: "/tmp", NICELIST_URL: GATE_URL, NICELIST_RUN_TOKEN: run.token, NICELIST_STATE: "/tmp/nicelist-state.json" },
 			);
 			console.log(`The agent's own report:\n${indent(turn.out.slice(-3000))}`);
 
@@ -169,6 +177,7 @@ async function main() {
 		}
 	} finally {
 		server.close();
+		mockModel?.close();
 		if (process.env.NICELIST_KEEP !== "1") {
 			for (const name of sandboxes) await sh("openshell", ["sandbox", "delete", name], true);
 		}
