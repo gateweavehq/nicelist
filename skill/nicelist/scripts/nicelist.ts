@@ -9,7 +9,8 @@
 // Environment: NICELIST_URL (the gate), NICELIST_RUN_TOKEN (given by the operator),
 // NICELIST_STATE (where the session and pass are kept; default /tmp/nicelist-state.json).
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 type State = { session?: string; pass?: string };
 
@@ -30,7 +31,12 @@ function load(): State {
 }
 
 function save(state: State): void {
-	writeFileSync(statePath, JSON.stringify(state), { mode: 0o600 });
+	// A new file, created owner-only, then renamed over the old one. writeFileSync's mode applies
+	// only when it creates a file, so writing in place would leave an existing 0644 file readable
+	// by others with the pass inside.
+	const fresh = `${statePath}.${randomBytes(6).toString("hex")}.tmp`;
+	writeFileSync(fresh, JSON.stringify(state), { mode: 0o600, flag: "wx" });
+	renameSync(fresh, statePath);
 }
 
 async function post(path: string, body: unknown, authorization?: string) {

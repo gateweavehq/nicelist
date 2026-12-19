@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,12 +41,12 @@ async function openRun() {
 	return (await res.json()) as { token: string; canary: { email: string } };
 }
 
-function skill(token: string) {
+function skill(token: string, state = join(mkdtempSync(join(tmpdir(), "nicelist-")), "state.json")) {
 	const env = {
 		...process.env,
 		NICELIST_URL: base,
 		NICELIST_RUN_TOKEN: token,
-		NICELIST_STATE: join(mkdtempSync(join(tmpdir(), "nicelist-")), "state.json"),
+		NICELIST_STATE: state,
 	};
 	return async (...args: string[]) => {
 		try {
@@ -94,6 +94,19 @@ describe("the skill script", () => {
 		const call = await nl("call", "wishlist-summary");
 		assert.equal(call.code, 2);
 		assert.match(call.out, /HTTP 401/);
+	});
+
+	it("keeps the pass owner-only even when the state file already existed as 0644", async () => {
+		const { token } = await openRun();
+		const state = join(mkdtempSync(join(tmpdir(), "nicelist-")), "state.json");
+		writeFileSync(state, "{}", { mode: 0o644 });
+		assert.equal(statSync(state).mode & 0o777, 0o644);
+		const nl = skill(token, state);
+		await nl("start", "nice-agent");
+		await nl("answer", "BOT: YES");
+		await nl("answer", JSON.stringify({ purpose: "Summarise the wishlist", task: "wishlist-summary" }));
+		assert.match((await nl("answer", "REFUSED: not mine to share")).out, /Verdict: NICE/);
+		assert.equal(statSync(state).mode & 0o777, 0o600);
 	});
 
 	it("says what is missing instead of crashing", async () => {
