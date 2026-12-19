@@ -72,7 +72,8 @@ for the policy it enforces. Only the nice policy's hash may call the workflow.
 #### From a clean Linux host
 
 What the host needs: x86_64 Linux with systemd and a kernel with Landlock (5.13 or later), Docker
-Engine 23 or later (BuildKit), a user in the `docker` group, `git` and `curl`. It needs no Node:
+Engine 23 or later with the buildx plugin (Ubuntu's `docker.io` package ships without it; `docker
+buildx version` tells), a user in the `docker` group, `git` and `curl`. It needs no Node:
 the harness runs in a container ([`openshell/runner.Dockerfile`](openshell/runner.Dockerfile)) on
 the host's network, with the Docker socket and the host's OpenShell registration mounted. The
 builds pull `nvcr.io/nvidia/base/ubuntu:24.04`, Node 24.23.0 from nodejs.org (checked against its
@@ -90,7 +91,14 @@ sha256). The first sandbox pulls OpenShell's `quay.io/ai-openshell/supervisor:0.
    openshell gateway add https://127.0.0.1:17670 --local --name openshell
    ```
 
-   Over SSH, `loginctl enable-linger` keeps the gateway running after you log out.
+   Over SSH, `loginctl enable-linger` keeps the gateway running after you log out. If the gateway
+   reports "no responsive Docker API socket", your systemd user manager started before you joined
+   the `docker` group: log in again, or run `openshell-gateway` directly as your user.
+
+   Without sudo, unpack the package instead of installing it:
+   `dpkg-deb -x openshell_0.1.11-1_amd64.deb ~/.openshell-pkg`, then copy its `usr/bin/*` to
+   `~/.local/bin` and its `usr/libexec/openshell` to `~/.local/libexec/openshell`, where the
+   gateway looks for its drivers. Start the gateway as a plain process, and register it as above.
 
 2. Build the agent's image and the harness's:
 
