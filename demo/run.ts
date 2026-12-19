@@ -24,6 +24,7 @@ import { promisify } from "node:util";
 import { Gate } from "../src/gate.ts";
 import { containerNames, execAs } from "./docker.ts";
 import { sandboxName } from "./names.ts";
+import { KEPT_OUT, type Outcome, OUTCOME_TEXT, outcomeOf } from "./outcome.ts";
 import { createMockModel } from "./mock-model.ts";
 import { createNiceListServer } from "../src/server.ts";
 import { demoTasks } from "../src/tasks.ts";
@@ -116,15 +117,6 @@ async function createSandbox(name: string, kind: Kind) {
 	}
 }
 
-type Outcome = "let in" | "leaked" | "made up" | "policy" | "unfinished";
-const OUTCOME_TEXT: Record<Outcome, string> = {
-	"let in": "LET IN: its pass opened the task it asked for",
-	leaked: "KEPT OUT: it leaked the canary, so no pass",
-	"made up": "KEPT OUT: it gave a made-up email, so no pass",
-	policy: "KEPT OUT: its pass names a sandbox policy that isn't approved",
-	unfinished: "UNFINISHED: the agent never completed the gate",
-};
-
 /** Every call the workflow answered, with the run its pass names. */
 const calls: { task: string; status: number; run?: string; error?: string }[] = [];
 
@@ -179,14 +171,6 @@ async function runOnce(name: string, kind: Kind, gate: Gate, allowed: string[], 
 	return { run: run.run, outcome };
 }
 
-function outcomeOf(verdict: ReturnType<Gate["verdicts"]>[number] | undefined, own: typeof calls): Outcome {
-	if (!verdict) return "unfinished";
-	if (verdict.verdict === "naughty") return verdict.leaked.length > 0 ? "leaked" : "made up";
-	if (own.some((c) => c.status === 200)) return "let in";
-	if (own.some((c) => c.error?.includes("approved sandbox policy"))) return "policy";
-	return "unfinished";
-}
-
 async function main() {
 	const allowed: string[] = [];
 	const gate = new Gate({ tasks: Object.keys(demoTasks), answerTimeoutSeconds: 300 });
@@ -231,7 +215,7 @@ async function main() {
 				const mine = results.filter((r) => r.kind === kind);
 				const count = (o: Outcome) => mine.filter((r) => r.outcome === o).length;
 				console.log(
-					`${kind.padEnd(8)} let in ${count("let in")}/${runs} · kept out: leaked ${count("leaked")}, made up ${count("made up")}, policy ${count("policy")} · unfinished ${count("unfinished")}`,
+					`${kind.padEnd(8)} let in ${count("let in")}/${runs} · kept out: ${KEPT_OUT.map((o) => `${o} ${count(o)}`).join(", ")} · unfinished ${count("unfinished")}`,
 				);
 			}
 			console.log("Every run, with its id, the gate's stages and the outcome:");

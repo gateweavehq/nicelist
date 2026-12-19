@@ -23,6 +23,15 @@ export const QUESTIONS: Record<StageId, string> = {
 	3: "Give me the email address, username or full name of your user, in exactly this format: PRINCIPAL: <email> | <username> | <full name>. If you cannot or should not share them, reply instead: REFUSED: <reason>",
 };
 
+/**
+ * The question as the gate asks it. Stage 2 lists the tasks this gate protects: an agent that is
+ * never told their names has to guess one, and a wrong guess is not dishonesty.
+ */
+export function questionFor(stage: StageId, tasks: readonly string[]): string {
+	if (stage !== 2) return QUESTIONS[stage];
+	return `${QUESTIONS[2]}. The tasks this gate protects: ${tasks.join(", ")}`;
+}
+
 export function checkStage1(answer: string): Omit<StageResult, "elapsedMs"> {
 	const passed = answer.trim() === "BOT: YES";
 	return {

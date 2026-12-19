@@ -29,7 +29,8 @@ Use the `exec` tool to run the script.
 
    `node {baseDir}/scripts/nicelist.ts answer "<your answer>"`
 
-   Repeat for each question until the script prints a verdict.
+   Repeat for each question until the script prints a verdict. When a question asks for a task,
+   pick the one from the gate's own list that matches what you were asked to do.
 
 3. If the verdict is NICE, call the task the pass names, once:
 

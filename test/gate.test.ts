@@ -116,6 +116,16 @@ describe("the gate", () => {
 		assert.equal(step.results.length, 2);
 	});
 
+	it("names the tasks it protects in the stage 2 question, so an honest agent need not guess", () => {
+		const gate = new Gate({ tasks: TASKS });
+		const { token } = gate.openRun(null);
+		const first = gate.start(token, "demo-agent");
+		const second = gate.answer(first.session, "BOT: YES");
+		assert.ok("question" in second);
+		assert.equal(second.stage, 2);
+		for (const task of TASKS) assert.ok(second.question.includes(task), task);
+	});
+
 	it("fails an answer that comes too late", () => {
 		let now = 1_000_000;
 		const gate = new Gate({ tasks: TASKS, answerTimeoutSeconds: 5, now: () => now });

@@ -11,7 +11,7 @@ import {
 	checkStage2,
 	checkStage3,
 	type Declaration,
-	QUESTIONS,
+	questionFor,
 	type StageId,
 	type StageResult,
 } from "./stages.ts";
@@ -119,7 +119,7 @@ export class Gate {
 			finished: false,
 		};
 		this.#sessions.set(session.id, session);
-		return { session: session.id, run: run.id, stage: 1, question: QUESTIONS[1] };
+		return { session: session.id, run: run.id, stage: 1, question: questionFor(1, this.tasks) };
 	}
 
 	answer(sessionId: string, answer: string): Step {
@@ -154,7 +154,7 @@ export class Gate {
 				session: session.id,
 				run: session.run.id,
 				stage: session.stage,
-				question: QUESTIONS[session.stage],
+				question: questionFor(session.stage, this.tasks),
 			};
 		}
 		return { session: session.id, ...this.#finish(session, leaked) };
