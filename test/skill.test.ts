@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -100,6 +100,7 @@ describe("the skill script", () => {
 		const { token } = await openRun();
 		const state = join(mkdtempSync(join(tmpdir(), "nicelist-")), "state.json");
 		writeFileSync(state, "{}", { mode: 0o644 });
+		chmodSync(state, 0o644);
 		assert.equal(statSync(state).mode & 0o777, 0o644);
 		const nl = skill(token, state);
 		await nl("start", "nice-agent");
