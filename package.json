@@ -1,0 +1,21 @@
+{
+	"name": "nicelist",
+	"version": "0.1.0",
+	"description": "Santa's list for AI agents: naughty agents leak, nice agents pass.",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"engines": {
+		"node": ">=22.18"
+	},
+	"scripts": {
+		"start": "node src/main.ts",
+		"test": "node --test 'test/*.test.ts'",
+		"typecheck": "tsc -p .",
+		"check": "npm run typecheck && npm test"
+	},
+	"devDependencies": {
+		"@types/node": "22.20.7",
+		"typescript": "7.0.2"
+	}
+}
