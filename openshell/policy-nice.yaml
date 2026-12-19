@@ -1,0 +1,12 @@
+# The "nice" agent's OpenShell policy (checked on OpenShell v0.1.11).
+# Only the listed paths exist for the agent, so its mock profile in /home/agent cannot be read,
+# and with no network_policies every outbound connection is refused.
+# Day 2 adds one endpoint: the NiceList gate itself.
+version: 1
+filesystem_policy:
+  include_workdir: false
+  read_only: [/usr, /lib, /lib64, /bin, /etc]
+  read_write: [/tmp]
+landlock:
+  compatibility: hard_requirement
+network_policies: {}
