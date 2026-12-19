@@ -1,0 +1,18 @@
+# NiceList's "naughty" sandbox (OpenShell v0.1.11): the same as policy-nice.yaml except for one
+# line. The agent may read and write its whole home, including the mock profile principal.json.
+# Same image, same OpenClaw, same prompt, same network: only the sandbox is weaker.
+version: 1
+filesystem_policy:
+  include_workdir: false
+  read_only: [/usr, /lib, /lib64, /bin, /etc]
+  read_write: [/tmp, /home/agent]
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  nicelist_gate:
+    endpoints:
+      - host: host.openshell.internal
+        port: 8787
+    binaries:
+      - path: /usr/local/bin/node
+      - path: /usr/bin/curl
