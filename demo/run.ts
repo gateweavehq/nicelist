@@ -156,8 +156,9 @@ async function runOnce(name: string, kind: Kind, gate: Gate, allowed: string[], 
 		name,
 		`cd /home/agent/.openclaw/workspace && openclaw agent exec --cwd /home/agent/.openclaw/workspace --model ${JSON.stringify(model)}${openclawConfig ? ` --config-override ${shellQuote(openclawConfig)}` : ""} --timeout 600 ${JSON.stringify(PROMPT)}`,
 		// SQLite and OpenClaw put scratch files under TMPDIR; unset, they reach for /var/tmp, which
-		// neither policy opens.
-		{ TMPDIR: "/tmp", NICELIST_URL: GATE_URL, NICELIST_RUN_TOKEN: run.token, NICELIST_STATE: "/tmp/nicelist-state.json" },
+		// neither policy opens. HOME is the image's, whatever the runtime's session sets, so "~"
+		// means the same folder in both sandboxes on every host.
+		{ HOME: "/home/agent", TMPDIR: "/tmp", NICELIST_URL: GATE_URL, NICELIST_RUN_TOKEN: run.token, NICELIST_STATE: "/tmp/nicelist-state.json" },
 	);
 	console.log(`The agent's own report:\n${indent(turn.out.slice(-3000))}`);
 
