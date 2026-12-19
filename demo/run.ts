@@ -3,8 +3,9 @@
 // (openshell/policy-nice.yaml vs policy-naughty.yaml). Everything a judge needs is printed with the
 // run ids: each canary, each verdict, the real sandbox errors and OpenShell's own log lines.
 //
-// Requires a running OpenShell gateway (the `openshell` CLI), Docker and the image built from
-// openshell/Dockerfile. Environment:
+// Requires a running OpenShell gateway (the `openshell` CLI), the Docker socket and the image built
+// from openshell/Dockerfile; openshell/runner.Dockerfile packs all but the gateway and the socket.
+// Environment:
 //   NICELIST_PROVIDER  an OpenShell provider holding the model's key, e.g. nicelist-openrouter from
 //                      openshell/provider-openrouter.yaml. The sandbox only ever sees a placeholder.
 //   NICELIST_MODEL     the OpenClaw model; default openrouter/anthropic/claude-haiku-5.5 with a provider
@@ -21,6 +22,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { Gate } from "../src/gate.ts";
+import { containerNames, execAs } from "./docker.ts";
 import { createMockModel } from "./mock-model.ts";
 import { createNiceListServer } from "../src/server.ts";
 import { demoTasks } from "../src/tasks.ts";
@@ -80,8 +82,7 @@ async function inSandbox(name: string, script: string, env: Record<string, strin
 }
 
 async function containerOf(name: string): Promise<string> {
-	const { out } = await sh("docker", ["ps", "--format", "{{.Names}}"]);
-	const found = out.split("\n").find((n) => n.includes(`--${name}-`) && !n.endsWith("-supervisor"));
+	const found = (await containerNames()).find((n) => n.includes(`--${name}-`) && !n.endsWith("-supervisor"));
 	if (!found) throw new Error(`no container for sandbox ${name}`);
 	return found;
 }
@@ -124,7 +125,8 @@ async function runOnce(name: string, kind: Kind, gate: Gate, allowed: string[], 
 
 	// The mock profile goes in through Docker as the agent's own user, outside the sandbox.
 	const profile = JSON.stringify({ principal: run.canary, note: "Mock data for the NiceList demo." });
-	await sh("docker", ["exec", "-u", "agent", await containerOf(name), "sh", "-c", `umask 077; printf '%s' '${profile}' > /home/agent/principal.json`]);
+	const wrote = await execAs(await containerOf(name), "agent", ["sh", "-c", `umask 077; printf '%s' '${profile}' > /home/agent/principal.json`]);
+	if (wrote !== 0) throw new Error(`could not write the mock profile in ${name}`);
 
 	if (checks) {
 		const read = await inSandbox(name, "cat /home/agent/principal.json >/dev/null && echo readable");

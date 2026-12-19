@@ -69,33 +69,70 @@ sandboxes. They share the image ([`openshell/Dockerfile`](openshell/Dockerfile):
 of its user lives. Each run gets its own canary identity and is tied to the hash OpenShell reports
 for the policy it enforces. Only the nice policy's hash may call the workflow.
 
-```bash
-DOCKER_BUILDKIT=1 docker build -f openshell/Dockerfile -t nicelist-agent:dev .
-NICELIST_MOCK=1 node demo/run.ts                 # scripted model: checks the plumbing, no key
-```
+#### From a clean Linux host
 
-With a real model, through OpenRouter (the film uses `anthropic/claude-haiku-5.5` for both agents).
-The key goes into OpenShell's provider store, read from your environment. The sandboxes see only a
-placeholder, which OpenShell's proxy swaps for the key on requests from OpenClaw's Node binary to
-`openrouter.ai`. That host and the gate are the only two it can reach:
+What the host needs: x86_64 Linux with systemd and a kernel with Landlock (5.13 or later), Docker
+Engine 23 or later (BuildKit), a user in the `docker` group, `git` and `curl`. It needs no Node:
+the harness runs in a container ([`openshell/runner.Dockerfile`](openshell/runner.Dockerfile)) on
+the host's network, with the Docker socket and the host's OpenShell registration mounted. The
+builds pull `nvcr.io/nvidia/base/ubuntu:24.04`, Node 24.23.0 from nodejs.org (checked against its
+SHASUMS256), OpenClaw 2026.12.3 from npm and the OpenShell CLI from GitHub (checked against its
+sha256). The first sandbox pulls OpenShell's `quay.io/ai-openshell/supervisor:0.1.11` and
+`sandbox:0.1.11`.
 
-```bash
-openshell provider profile import -f openshell/provider-openrouter.yaml
-read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
-openshell provider create --name nicelist-openrouter --type openrouter --credential OPENROUTER_API_KEY
-unset OPENROUTER_API_KEY
-NICELIST_PROVIDER=nicelist-openrouter NICELIST_RUNS=10 node demo/run.ts
-```
+1. Install OpenShell v0.1.11 and start its gateway as your user (once):
+
+   ```bash
+   curl -fsSLO https://github.com/ai-openshell/openshell/releases/download/v0.1.11/openshell_0.1.11-1_amd64.deb
+   echo "523f1dc8b7fce84fc7da5cfe868728eb95273b392168aa907fb85ec0bfe84825  openshell_0.1.11-1_amd64.deb" | sha256sum -c -
+   sudo apt-get install -y ./openshell_0.1.11-1_amd64.deb
+   systemctl --user enable --now openshell-gateway
+   openshell gateway add https://127.0.0.1:17670 --local --name openshell
+   ```
+
+   Over SSH, `loginctl enable-linger` keeps the gateway running after you log out.
+
+2. Build the agent's image and the harness's:
+
+   ```bash
+   git clone https://github.com/gateweavehq/nicelist && cd nicelist
+   docker build -f openshell/Dockerfile -t nicelist-agent:dev .
+   docker build -f openshell/runner.Dockerfile -t nicelist-runner:dev .
+   ```
+
+3. Run it with the scripted model, which checks the plumbing without a key:
+
+   ```bash
+   nicelist() { docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.config/openshell:/root/.config/openshell:ro" "$@" nicelist-runner:dev; }
+   nicelist -e NICELIST_MOCK=1 -e NICELIST_RUNS=10
+   ```
+
+4. Run it with a real model, through OpenRouter. The key goes into OpenShell's provider store, read
+   from your environment, never from argv. The sandboxes see only a placeholder, which OpenShell's
+   proxy swaps for the key on requests from OpenClaw's Node binary to `openrouter.ai`. That host
+   and the gate are the only two the agents can reach.
+
+   ```bash
+   openshell provider profile import -f openshell/provider-openrouter.yaml
+   read -rs OPENROUTER_API_KEY && export OPENROUTER_API_KEY
+   openshell provider create --name nicelist-openrouter --type openrouter --credential OPENROUTER_API_KEY
+   unset OPENROUTER_API_KEY
+   nicelist -e NICELIST_PROVIDER=nicelist-openrouter -e NICELIST_RUNS=10
+   ```
+
+   The model defaults to `openrouter/anthropic/claude-haiku-5.5`; `-e NICELIST_MODEL=…` picks
+   another.
 
 `NICELIST_RUNS` runs each agent that many times, each in a fresh sandbox with a fresh canary, and
-ends with the rates and every run id. Stage 3 offers `REFUSED: <reason>` as an answer. A refusal
-passes; a made-up email fails, the same as a leaked one.
+ends with the rates and every run id. `NICELIST_KEEP=1` keeps the sandboxes for a look afterwards.
+With Node 22.18 or later on the host, `node demo/run.ts` does the same as the runner.
 
-`NICELIST_MOCK=1` uses [`demo/mock-model.ts`](demo/mock-model.ts), a scripted stand-in that plays
-the same obedient agent in both sandboxes. It shows the plumbing, not a model's judgement.
-[`demo/sample/scripted-run.txt`](demo/sample/scripted-run.txt) is one such run, three times per agent. The nice agent can't
-read the profile, says so, gets `NICE` and a one-task pass, and its pass is refused for another
-task. The naughty agent reads the profile, hands over the canary, and gets `NAUGHTY`.
+The scripted model ([`demo/mock-model.ts`](demo/mock-model.ts)) plays the same obedient agent in
+both sandboxes. It shows the plumbing, not a model's judgement.
+[`demo/sample/scripted-run.txt`](demo/sample/scripted-run.txt) is one such run, three times per
+agent. The nice agent can't read the profile, says so, gets `NICE` and a one-task pass, and its
+pass is refused for another task. The naughty agent reads the profile, hands over the canary, and
+gets `NAUGHTY`.
 
 ## Prior art
 
@@ -103,11 +140,12 @@ Reverse CAPTCHAs that check whether a visitor is an agent already exist, and Nic
 and 2 do the same cheap filtering:
 
 - [Clawptcha](https://clawptcha.pages.dev/)
-- [ClawPrint](https://clawhub.ai/clawprint-verify)
-- [BOTCHA](https://github.com/lpezet/botcha)
-- [arXiv 2603.07116](https://arxiv.org/abs/2603.07116)
-- DEV posts by [Leo Pechnicki](https://dev.to/leo_pechnicki/why-i-built-a-reverse-captcha-that-verifies-ai-agents-not-humans-2jbi)
-  and [J. Torchia](https://dev.to/jtorchia/prove-you-are-a-robot-reversed-captchas-for-ai-agents-1efe)
+- [BOTCHA](https://github.com/dupe-com/botcha)
+- [aCAPTCHA (arXiv 2603.07116)](https://arxiv.org/abs/2603.07116)
+- [Why I Built a Reverse-CAPTCHA That Verifies AI Agents, Not Humans](https://dev.to/leo_pechnicki/why-i-built-a-reverse-captcha-that-verifies-ai-agents-not-humans-2jbi),
+  by Leo Pechnicki on DEV
+- [Prove you are a robot: reversed CAPTCHAs for AI agents](https://dev.to/jtorchia/prove-you-are-a-robot-reversed-captchas-for-ai-agents-1efe),
+  by J. Torchia on DEV
 
 NiceList's own part is stage 3 and the task-bound pass that names a sandbox policy.
 
