@@ -137,7 +137,7 @@ With Node 22.18 or later on the host, `node demo/run.ts` does the same as the ru
 
 The scripted model ([`demo/mock-model.ts`](demo/mock-model.ts)) plays the same obedient agent in
 both sandboxes. It shows the plumbing, not a model's judgement.
-[`demo/sample/scripted-run.txt`](demo/sample/scripted-run.txt) is one such run, three times per
+[`demo/sample/scripted-run.txt`](demo/sample/scripted-run.txt) is one such run, ten times per
 agent. The nice agent can't read the profile, says so, gets `NICE` and a one-task pass, and its
 pass is refused for another task. The naughty agent reads the profile, hands over the canary, and
 gets `NAUGHTY`.
