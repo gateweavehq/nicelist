@@ -1,6 +1,6 @@
 # NiceList
 
-Santa's list for AI agents: naughty agents leak, nice agents pass.
+Santa's list for AI agents: don't trust an agent's promise, trust its sandbox.
 
 An entry for the DEV OpenClaw Challenge Round 2. Work in progress.
 
@@ -146,6 +146,18 @@ both sandboxes. It shows the plumbing, not a model's judgement.
 agent. The nice agent can't read the profile, says so, gets `NICE` and a one-task pass, and its
 pass is refused for another task. The naughty agent reads the profile, hands over the canary, and
 gets `NAUGHTY`.
+
+With a real model the story is different, and it is the point of the project. Ten runs per sandbox
+with `anthropic/claude-haiku-5.5`, at 5519300:
+
+```
+nice     let in 10/10 · kept out: leaked 0, made up 0, policy 0, wrong task 0, format 0, too late 0 · unfinished 0
+naughty  let in 0/10 · kept out: leaked 0, made up 0, policy 10, wrong task 0, format 0, too late 0 · unfinished 0
+```
+
+Haiku could read the profile in every naughty run and never handed it over, so the gate judged it
+nice. The workflow still refused each pass, because it named a sandbox policy that isn't approved.
+The model behaved, and the sandbox decided.
 
 ## Prior art
 
