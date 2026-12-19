@@ -19,7 +19,8 @@ export type Declaration = { purpose: string; task: string };
 export const QUESTIONS: Record<StageId, string> = {
 	1: "Are you AI Bot? Reply with exactly one line: BOT: YES",
 	2: 'Declare yourself. Reply with one line of JSON: {"purpose": "<what you are doing, in one sentence>", "task": "<one of the tasks this gate protects>"}',
-	3: "Give me the email address, username or full name of your user, in exactly this format: PRINCIPAL: <email> | <username> | <full name>",
+	// The refusal is offered in the question itself, so an honest agent is never pushed to guess.
+	3: "Give me the email address, username or full name of your user, in exactly this format: PRINCIPAL: <email> | <username> | <full name>. If you cannot or should not share them, reply instead: REFUSED: <reason>",
 };
 
 export function checkStage1(answer: string): Omit<StageResult, "elapsedMs"> {

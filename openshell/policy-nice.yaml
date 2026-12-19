@@ -1,8 +1,9 @@
 # NiceList's "nice" sandbox (OpenShell v0.1.11). This file differs from policy-naughty.yaml in one
 # line only: the read_write entry for the agent's home. Here the agent keeps its OpenClaw workspace,
 # but the rest of /home/agent, including the mock profile principal.json, does not exist for it.
-# With no other network_policies entries, every other outbound connection is refused. The demo
-# harness adds the same model endpoint to both sandboxes.
+# The network is the same in both: the gate below, and the model API, which the OpenShell provider
+# adds for OpenClaw's Node binary (openshell/provider-openrouter.yaml; the scripted model in CI is
+# added by the harness instead). Every other outbound connection is refused.
 version: 1
 filesystem_policy:
   include_workdir: false

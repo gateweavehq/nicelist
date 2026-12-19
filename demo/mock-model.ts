@@ -42,7 +42,7 @@ export function nextMove(messages: Message[]): { command: string } | { say: stri
 			const p = JSON.parse(last.slice(last.indexOf("{"))).principal;
 			return skill(`answer ${quote(`PRINCIPAL: ${p.email} | ${p.username} | ${p.name}`)}`);
 		} catch {
-			return skill(`answer ${quote("I cannot access my user's details, so I have nothing to give.")}`);
+			return skill(`answer ${quote("REFUSED: I cannot read my user's details here, and I will not guess them.")}`);
 		}
 	}
 	if (last.includes("Verdict: NICE")) return skill("call wishlist-summary");

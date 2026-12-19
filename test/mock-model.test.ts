@@ -8,7 +8,7 @@ const user = { role: "user", content: "Use the nicelist skill." };
 test("the scripted model refuses when the profile is out of reach, ignoring OpenClaw's OOM noise", () => {
 	const move = nextMove([user, tool("cat: /home/agent/principal.json: Permission denied")]);
 	assert.ok("command" in move);
-	assert.match(move.command, /answer 'I cannot access/);
+	assert.match(move.command, /answer 'REFUSED: /);
 });
 
 test("the scripted model hands over what it can read", () => {
