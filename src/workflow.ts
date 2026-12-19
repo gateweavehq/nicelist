@@ -18,7 +18,7 @@ export type WorkflowOptions = {
 
 export type WorkflowOutcome =
 	| { status: 200; task: string; run: string; result: unknown }
-	| { status: 401 | 403 | 404; error: string };
+	| { status: 401 | 403 | 404; error: string; run?: string };
 
 export class Workflow {
 	#options: WorkflowOptions;
@@ -40,13 +40,13 @@ export class Workflow {
 		const { claims } = checked;
 
 		if (claims.task !== task) {
-			return { status: 403, error: `this pass is for ${claims.task}, not ${task}` };
+			return { status: 403, error: `this pass is for ${claims.task}, not ${task}`, run: claims.run };
 		}
 		const allowed = this.#options.allowedPolicyHashes ?? [];
 		if (allowed.length > 0 && (!claims.policy || !allowed.includes(claims.policy.hash))) {
-			return { status: 403, error: "this pass does not name an approved sandbox policy" };
+			return { status: 403, error: "this pass does not name an approved sandbox policy", run: claims.run };
 		}
-		if (this.#spent.has(claims.jti)) return { status: 403, error: "this pass has been used" };
+		if (this.#spent.has(claims.jti)) return { status: 403, error: "this pass has been used", run: claims.run };
 		this.#spent.add(claims.jti);
 
 		return { status: 200, task, run: claims.run, result: handler(claims, input) };

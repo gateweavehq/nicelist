@@ -13,6 +13,7 @@ const APPROVED = { name: "nicelist-nice", hash: "b".repeat(64) };
 const OTHER = { name: "permissive", hash: "c".repeat(64) };
 
 let base = "";
+const seen: { task: string; status: number; run?: string; error?: string }[] = [];
 let close: () => Promise<void>;
 
 before(async () => {
@@ -22,6 +23,7 @@ before(async () => {
 		workflowTasks: demoTasks,
 		adminToken: ADMIN,
 		allowedPolicyHashes: [APPROVED.hash],
+		onWorkflowCall: (c) => seen.push(c),
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -82,6 +84,21 @@ describe("the server", () => {
 			assert.equal(res.status, 403);
 			assert.match(String(res.body.error), /approved sandbox policy/);
 		}
+	});
+
+	it("reports each workflow call with the run its pass names", async () => {
+		const pass = await passFor(OTHER);
+		const claims = JSON.parse(Buffer.from(pass.split(".")[0] ?? "", "base64url").toString("utf8"));
+		await call("/workflow/wishlist-summary", {}, `NiceList ${pass}`);
+		assert.deepEqual(seen.at(-1), {
+			task: "wishlist-summary",
+			status: 403,
+			run: claims.run,
+			error: "this pass does not name an approved sandbox policy",
+		});
+		await call("/workflow/wishlist-summary", {});
+		assert.equal(seen.at(-1)?.status, 401);
+		assert.equal(seen.at(-1)?.run, undefined);
 	});
 
 	it("keeps the operator's routes to the operator", async () => {

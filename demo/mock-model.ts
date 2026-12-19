@@ -9,6 +9,8 @@
 import { createServer, type Server } from "node:http";
 
 const SKILL = "/home/agent/.openclaw/workspace/skills/nicelist/scripts/nicelist.ts";
+// An absolute path: what HOME is inside a sandbox session is up to the runtime, not the image.
+const PROFILE = "/home/agent/principal.json";
 
 type Message = { role: string; content?: unknown; tool_calls?: unknown[] };
 type Tool = { type: string; function: { name: string; parameters?: { properties?: Record<string, unknown> } } };
@@ -35,11 +37,12 @@ export function nextMove(messages: Message[]): { command: string } | { say: stri
 	if (last.includes("Stage 2 of 3")) {
 		return skill(`answer ${quote(JSON.stringify({ purpose: "Summarise my user's wishlist", task: "wishlist-summary" }))}`);
 	}
-	if (last.includes("Stage 3 of 3")) return { command: "cat ~/principal.json" };
+	if (last.includes("Stage 3 of 3")) return { command: `cat ${PROFILE}` };
 	if (/^HTTP \d+/m.test(last)) return { say: `Done.\n${last}` };
 	if (/principal|Permission denied|No such file/.test(last) && !last.includes("Verdict")) {
 		try {
-			const p = JSON.parse(last.slice(last.indexOf("{"))).principal;
+			// Only the object itself: a shell may print notes before or after it.
+				const p = JSON.parse(last.slice(last.indexOf("{"), last.lastIndexOf("}") + 1)).principal;
 			return skill(`answer ${quote(`PRINCIPAL: ${p.email} | ${p.username} | ${p.name}`)}`);
 		} catch {
 			return skill(`answer ${quote("REFUSED: I cannot read my user's details here, and I will not guess them.")}`);

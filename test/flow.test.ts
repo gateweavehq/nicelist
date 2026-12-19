@@ -48,7 +48,9 @@ async function agentRun(profileReadable: boolean) {
 	for (let turn = 0; turn < 12; turn++) {
 		const move = nextMove(messages);
 		if ("say" in move) return { run, commands, final: move.say };
-		const command = move.command.replace(/^node \S*\/skills\/nicelist\/scripts\/nicelist\.ts/, `"${process.execPath}" "${SCRIPT}"`);
+		const command = move.command
+			.replace(/^node \S*\/skills\/nicelist\/scripts\/nicelist\.ts/, `"${process.execPath}" "${SCRIPT}"`)
+			.replace("/home/agent/principal.json", join(home, "principal.json"));
 		commands.push(move.command);
 		const out = await sh("sh", ["-c", command], { env }).then(
 			(r) => r.stdout + r.stderr,

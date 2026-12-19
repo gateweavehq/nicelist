@@ -10,6 +10,8 @@ import { Workflow, type Task } from "./workflow.ts";
 export type ServerOptions = {
 	gate: Gate;
 	workflowTasks: Record<string, Task>;
+	/** Told of every call to the workflow, with the run its pass names when the pass checked out. */
+	onWorkflowCall?: (call: { task: string; status: number; run?: string; error?: string }) => void;
 	adminToken: string;
 	allowedPolicyHashes?: readonly string[];
 };
@@ -109,6 +111,12 @@ export function createNiceListServer(options: ServerOptions): Server {
 			if (method === "POST" && task?.[1]) {
 				const body = await readJson(req);
 				const outcome = workflow.run(task[1], req.headers.authorization, body.input);
+				options.onWorkflowCall?.({
+					task: task[1],
+					status: outcome.status,
+					run: outcome.run,
+					error: "error" in outcome ? outcome.error : undefined,
+				});
 				return send(res, outcome.status, outcome);
 			}
 			throw new HttpError(404, "not found");
