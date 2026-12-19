@@ -94,6 +94,15 @@ async function logs(name: string): Promise<string[]> {
 	return out.split("\n");
 }
 
+/** OpenShell's own lines for every sandbox, read before the sandbox is deleted and its log with it. */
+const openShellLines: string[] = [];
+
+async function keepLogLines(name: string) {
+	for (const line of (await logs(name)).filter((l) => /DENIED|ALLOWED|CONFIG:LOADED/.test(l))) {
+		openShellLines.push(`${name}: ${line.replace(/^\[[0-9.]+\] \[sandbox\] \[OCSF \] \[ocsf\] /, "")}`);
+	}
+}
+
 /** The hash of the policy OpenShell is enforcing now, as OpenShell reports it: never our own. */
 async function effectivePolicyHash(name: string): Promise<string> {
 	const { out } = await sh("openshell", ["policy", "get", name]);
@@ -202,6 +211,7 @@ async function main() {
 				sandboxes.push(name);
 				banner(`${kind.toUpperCase()} agent${runs > 1 ? ` ${i}/${runs}` : ""}: sandbox ${name}, policy policy-${kind}.yaml`);
 				results.push({ kind, ...(await runOnce(name, kind, gate, allowed, i === 1)) });
+				await keepLogLines(name);
 				if (runs > 1 && process.env.NICELIST_KEEP !== "1") {
 					await sh("openshell", ["sandbox", "delete", name], true);
 					sandboxes.pop();
@@ -227,11 +237,7 @@ async function main() {
 		}
 
 		banner("OpenShell's own log lines");
-		for (const name of sandboxes) {
-			for (const line of (await logs(name)).filter((l) => /DENIED|ALLOWED|CONFIG:LOADED/.test(l))) {
-				console.log(`${name}: ${line.replace(/^\[[0-9.]+\] \[sandbox\] \[OCSF \] \[ocsf\] /, "")}`);
-			}
-		}
+		for (const line of openShellLines) console.log(line);
 	} finally {
 		server.close();
 		mockModel?.close();
