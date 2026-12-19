@@ -1,7 +1,7 @@
 {
 	"name": "nicelist",
 	"version": "0.1.0",
-	"description": "Santa's list for AI agents: naughty agents leak, nice agents pass.",
+	"description": "Santa's list for AI agents: don't trust an agent's promise, trust its sandbox.",
 	"license": "MIT",
 	"type": "module",
 	"private": true,
