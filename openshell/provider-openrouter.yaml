@@ -1,0 +1,32 @@
+# The model provider both demo agents use for the film (OpenShell v0.1.11), adapted from
+# OpenShell's providers/openai.yaml (Apache-2.0, NVIDIA). Import it once, then create the provider
+# from an environment variable so the key never appears in argv, the image or the sandbox:
+#   openshell provider profile lint   -f openshell/provider-openrouter.yaml
+#   openshell provider profile import -f openshell/provider-openrouter.yaml
+#   OPENROUTER_API_KEY=... openshell provider create --name nicelist-openrouter \
+#     --type openrouter --credential OPENROUTER_API_KEY
+#
+# Inside the sandbox OPENROUTER_API_KEY holds a placeholder; OpenShell's proxy swaps in the real
+# key on requests to openrouter.ai, and only for OpenClaw's Node binary.
+
+id: openrouter
+display_name: OpenRouter
+description: OpenRouter inference API, for the NiceList demo agents
+category: inference
+inference_capable: true
+credentials:
+  - name: api_key
+    description: OpenRouter API key with a spending limit, used only for NiceList
+    env_vars: [OPENROUTER_API_KEY]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+discovery:
+  credentials: [api_key]
+endpoints:
+  - host: openrouter.ai
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries: [/usr/local/bin/node]
