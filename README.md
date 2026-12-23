@@ -2,7 +2,7 @@
 
 Santa's list for AI agents: don't trust an agent's promise, trust its sandbox.
 
-An entry for the DEV OpenClaw Challenge Round 2. Work in progress.
+An entry for the DEV OpenClaw Challenge Round 2.
 
 **Don't trust an agent's promise. Trust its sandbox.** NiceList is a gate in front of services that
 only agents use. Plenty of gates already ask "are you a bot?". NiceList asks a harder question: can
