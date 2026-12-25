@@ -1,0 +1,4 @@
+[install]
+# A dependency version may enter only 14 days (1209600 seconds) after it was published. Bun checks
+# this when it resolves a version, not when it installs what bun.lock already holds.
+minimumReleaseAge = 1209600

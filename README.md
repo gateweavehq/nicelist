@@ -43,12 +43,12 @@ the pass names the sandbox policy the agent runs under.
 
 ## Run it
 
-Requires Node.js 22.18 or later, with no runtime dependencies.
+Requires Node.js 22.18 or later, with no runtime dependencies. Bun 1.5 installs the dev tools and runs the scripts.
 
 ```bash
-npm install          # dev tools only: TypeScript and Node's types
-npm run check        # type check and tests
-NICELIST_ADMIN_TOKEN=$(openssl rand -hex 16) npm start
+bun install          # dev tools only: TypeScript and Node's types
+bun run check        # type check and tests
+NICELIST_ADMIN_TOKEN=$(openssl rand -hex 16) bun run start
 ```
 
 ## OpenShell

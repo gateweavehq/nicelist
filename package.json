@@ -5,14 +5,16 @@
 	"license": "MIT",
 	"type": "module",
 	"private": true,
+	"packageManager": "bun@1.5.0",
 	"engines": {
 		"node": ">=22.18"
 	},
 	"scripts": {
 		"start": "node src/main.ts",
-		"test": "node --test 'test/*.test.ts'",
+		"test": "node --test 'test/*.test.ts' scripts/repair-lock.test.mjs",
 		"typecheck": "tsc -p .",
-		"check": "npm run typecheck && npm test"
+		"repair:lock": "node scripts/repair-lock.mjs",
+		"check": "bun run typecheck && bun run test"
 	},
 	"devDependencies": {
 		"@types/node": "22.20.7",
