@@ -17,7 +17,7 @@
 		"check": "bun run typecheck && bun run test"
 	},
 	"devDependencies": {
-		"@types/node": "22.20.7",
+		"@types/node": "22.20.8",
 		"typescript": "7.1.2"
 	}
 }
