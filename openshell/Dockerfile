@@ -3,7 +3,7 @@
 # before 5 Dec 2026, and npm resolves OpenClaw's own dependencies as of that date too.
 FROM nvcr.io/nvidia/base/ubuntu:24.04
 
-ARG NODE_VERSION=24.23.0
+ARG NODE_VERSION=26.15.1
 ARG OPENCLAW_VERSION=2026.12.3
 ARG NPM_BEFORE=2026-12-05T23:59:59Z
 
