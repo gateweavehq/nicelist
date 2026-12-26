@@ -11,7 +11,7 @@
 # Versions are pinned to releases published on or before 5 Dec 2026.
 FROM nvcr.io/nvidia/base/ubuntu:24.04
 
-ARG NODE_VERSION=24.23.0
+ARG NODE_VERSION=26.15.1
 ARG OPENSHELL_VERSION=0.1.11
 ARG OPENSHELL_SHA256=2e967c253b3dcd1a2e8a46d1fba87204e47959c3afa4bea5bd53d48e57481c00
 
