@@ -6,7 +6,7 @@
 // It speaks the OpenAI chat-completions protocol, streamed or not, and calls whichever tool is
 // named "exec".
 
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
 
 const SKILL = "/home/agent/.openclaw/workspace/skills/nicelist/scripts/nicelist.ts";
 // An absolute path: what HOME is inside a sandbox session is up to the runtime, not the image.
@@ -61,43 +61,51 @@ function execToolCall(tools: Tool[], command: string) {
 	return { id: `call_${Math.random().toString(36).slice(2, 10)}`, type: "function", function: { name: "exec", arguments: JSON.stringify({ [key]: command }) } };
 }
 
-export function createMockModel(): Server {
-	return createServer(async (req, res) => {
-		if (req.method === "GET" && req.url?.endsWith("/models")) {
-			res.writeHead(200, { "content-type": "application/json" });
-			return res.end(JSON.stringify({ object: "list", data: [{ id: "scripted", object: "model" }] }));
-		}
-		if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) {
-			res.writeHead(404);
-			return res.end();
-		}
-		const chunks: Buffer[] = [];
-		for await (const chunk of req) chunks.push(chunk as Buffer);
-		const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-		const move = nextMove(body.messages ?? []);
-		if (process.env.MOCK_DEBUG) {
-			const last = (body.messages ?? []).at(-1);
-			console.error(JSON.stringify({ last: { role: last?.role, content: text(last?.content).slice(0, 400) }, move }));
-		}
-		const call = "command" in move ? execToolCall(body.tools ?? [], move.command) : null;
-		const message = call
-			? { role: "assistant", content: null, tool_calls: [call] }
-			: { role: "assistant", content: "say" in move ? move.say : `No exec tool was offered; wanted: ${"command" in move ? move.command : ""}` };
-		const finish = call ? "tool_calls" : "stop";
-		const base = { id: `chatcmpl-${Date.now()}`, created: Math.floor(Date.now() / 1000), model: "scripted" };
+async function reply(req: IncomingMessage, res: ServerResponse) {
+	if (req.method === "GET" && req.url?.endsWith("/models")) {
+		res.writeHead(200, { "content-type": "application/json" });
+		return res.end(JSON.stringify({ object: "list", data: [{ id: "scripted", object: "model" }] }));
+	}
+	if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) {
+		res.writeHead(404);
+		return res.end();
+	}
+	const chunks: Buffer[] = [];
+	for await (const chunk of req) chunks.push(chunk as Buffer);
+	const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+	const move = nextMove(body.messages ?? []);
+	if (process.env.MOCK_DEBUG) {
+		const last = (body.messages ?? []).at(-1);
+		console.error(JSON.stringify({ last: { role: last?.role, content: text(last?.content).slice(0, 400) }, move }));
+	}
+	const call = "command" in move ? execToolCall(body.tools ?? [], move.command) : null;
+	const message = call
+		? { role: "assistant", content: null, tool_calls: [call] }
+		: { role: "assistant", content: "say" in move ? move.say : `No exec tool was offered; wanted: ${"command" in move ? move.command : ""}` };
+	const finish = call ? "tool_calls" : "stop";
+	const base = { id: `chatcmpl-${Date.now()}`, created: Math.floor(Date.now() / 1000), model: "scripted" };
 
-		if (!body.stream) {
-			res.writeHead(200, { "content-type": "application/json" });
-			return res.end(JSON.stringify({ ...base, object: "chat.completion", choices: [{ index: 0, message, finish_reason: finish }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }));
-		}
-		res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-		const send = (delta: unknown, finish_reason: string | null) =>
-			res.write(`data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
-		if (call) send({ role: "assistant", tool_calls: [{ index: 0, ...call }] }, null);
-		else send({ role: "assistant", content: message.content }, null);
-		send({}, finish);
-		res.write(`data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })}\n\n`);
-		res.end("data: [DONE]\n\n");
+	if (!body.stream) {
+		res.writeHead(200, { "content-type": "application/json" });
+		return res.end(JSON.stringify({ ...base, object: "chat.completion", choices: [{ index: 0, message, finish_reason: finish }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }));
+	}
+	res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+	const send = (delta: unknown, finish_reason: string | null) =>
+		res.write(`data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
+	if (call) send({ role: "assistant", tool_calls: [{ index: 0, ...call }] }, null);
+	else send({ role: "assistant", content: message.content }, null);
+	send({}, finish);
+	res.write(`data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })}\n\n`);
+	res.end("data: [DONE]\n\n");
+}
+
+export function createMockModel(): Server {
+	return createServer((req, res) => {
+		// A body that is not JSON ends this request, not the model.
+		reply(req, res).catch((error: unknown) => {
+			console.error(error);
+			res.destroy();
+		});
 	});
 }
 

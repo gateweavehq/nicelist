@@ -13,7 +13,8 @@ Node 22.18 or newer runs the TypeScript directly; Bun 1.5 installs and runs the 
 
 ```sh
 bun install --frozen-lockfile
-bun run check                 # type check and tests
+bun run check                 # lint, type check and tests
+bun run lint                  # Oxlint: faults only, with types (.oxlintrc.json)
 bun run typecheck
 bun run test
 bun run audit:dependencies
