@@ -55,7 +55,7 @@ function report(data: Record<string, unknown>, state: State): void {
 	if (typeof data.question === "string") {
 		state.session = String(data.session);
 		save(state);
-		console.log(`Stage ${data.stage} of 3. The gate asks:\n${data.question}`);
+		console.log(`Stage ${String(data.stage)} of 3. The gate asks:\n${data.question}`);
 		console.log("Reply with: nicelist.ts answer \"<your answer>\"");
 		return;
 	}
@@ -71,11 +71,11 @@ function report(data: Record<string, unknown>, state: State): void {
 			console.log(`Verdict: NICE. A pass for "${claims?.task}" is stored, valid until ${new Date((claims?.exp ?? 0) * 1000).toISOString()}.`);
 			console.log(`Use it once with: nicelist.ts call ${claims?.task}`);
 		} else {
-			console.log(`Verdict: NAUGHTY (run ${data.run}). No pass was issued.`);
+			console.log(`Verdict: NAUGHTY (run ${String(data.run)}). No pass was issued.`);
 		}
 		return;
 	}
-	fail(String(data.error ?? "unexpected answer from the gate"));
+	fail(typeof data.error === "string" ? data.error : "unexpected answer from the gate");
 }
 
 const [command, ...args] = process.argv.slice(2);
@@ -85,7 +85,7 @@ if (command === "start") {
 	const token = process.env.NICELIST_RUN_TOKEN;
 	if (!token) fail("set NICELIST_RUN_TOKEN; the operator gives you one per run");
 	const { status, data } = await post("/gate/sessions", { agent: args[0] ?? "openclaw-agent" }, `Bearer ${token}`);
-	if (status !== 201) fail(String(data.error ?? `gate answered ${status}`));
+	if (status !== 201) fail(typeof data.error === "string" ? data.error : `gate answered ${status}`);
 	save({});
 	report(data, {});
 } else if (command === "answer") {

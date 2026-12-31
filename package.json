@@ -15,10 +15,13 @@
 		"audit:dependencies": "node scripts/check-dependency-audit.mjs",
 		"typecheck": "tsc -p .",
 		"repair:lock": "node scripts/repair-lock.mjs",
-		"check": "bun run typecheck && bun run test"
+		"lint": "oxlint --deny-warnings",
+		"check": "bun run lint && bun run typecheck && bun run test"
 	},
 	"devDependencies": {
 		"@types/node": "22.20.8",
+		"oxlint": "1.100.0",
+		"oxlint-tsgolint": "7.1.2000",
 		"typescript": "7.1.2"
 	}
 }

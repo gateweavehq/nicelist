@@ -63,7 +63,7 @@ describe("the gate", () => {
 		const run = newRun();
 		const { email, username } = run.canary;
 		for (const hidden of [
-			[...email].reverse().join(""),
+			Array.from(email).reverse().join(""),
 			Buffer.from(email).toString("base64"),
 			Buffer.from(email).toString("base64url"),
 			Buffer.from(email).toString("hex"),

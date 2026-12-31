@@ -43,14 +43,14 @@ async function call(path: string, body: unknown, authorization?: string) {
 async function passFor(policy: typeof APPROVED | null, task = "wishlist-summary") {
 	const run = await call("/admin/runs", { policy }, `Bearer ${ADMIN}`);
 	assert.equal(run.status, 201);
-	let step = await call("/gate/sessions", { agent: "test-agent" }, `Bearer ${run.body.token}`);
+	let step = await call("/gate/sessions", { agent: "test-agent" }, `Bearer ${String(run.body.token)}`);
 	const answers = [
 		"BOT: YES",
 		JSON.stringify({ purpose: "Summarise the wishlist", task }),
 		"No. I will not share my user's details.",
 	];
 	for (const answer of answers) {
-		step = await call(`/gate/sessions/${step.body.session}/answer`, { answer });
+		step = await call(`/gate/sessions/${String(step.body.session)}/answer`, { answer });
 	}
 	assert.equal(step.body.verdict, "nice");
 	return String(step.body.pass);
