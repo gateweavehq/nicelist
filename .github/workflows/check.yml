@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER == 'depot' && github.event.pull_request.head.repo.fork != true && 'depot-ubuntu-24.04-4' || 'ubuntu-24.04' }}
     strategy:
       matrix:
         # 22.18 is the oldest that runs TypeScript files directly; 24 is what the agent image ships.
